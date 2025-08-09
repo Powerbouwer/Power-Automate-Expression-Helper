@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Power Automate Expression Helper</title>
+  <style>
+    :root {
+      --bg: #0f1222;
+      --panel: #171a2b;
+      --muted: #a8b3cf;
+      --text: #e6ebff;
+      --accent: #6ea8fe;
+      --accent-2: #8df0d6;
+      --danger: #ff6b6b;
+      --ok: #8df0d6;
+      --border: #263150;
+      --code: #101425;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background: linear-gradient(180deg, #0b0e1b, #0f1222);
+      color: var(--text);
+    }
+    .app {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      padding: 16px;
+      height: 100%;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 20px 60px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.03);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .card h2 {
+      font-size: 16px;
+      font-weight: 650;
+      margin: 0 0 10px;
+      letter-spacing: .2px;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    textarea, input, select {
+      width: 100%;
+      background: #0e1324;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      outline: none;
+      font-size: 13px;
+    }
+    textarea { min-height: 160px; resize: vertical; }
+    button {
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      color: #0a0d1a;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-weight: 700;
+      letter-spacing: .2px;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(110,168,254,.25);
+    }
+    button.secondary {
+      background: #0e1324;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      box-shadow: none;
+    }
+    .split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      min-height: 0;
+    }
+    .tree {
+      overflow: auto;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      min-height: 200px;
+    }
+    .tree ul {
+      list-style: none;
+      padding-left: 14px;
+      margin: 2px 0;
+    }
+    .tree li {
+      margin: 2px 0;
+      line-height: 1.55;
+      font-size: 13px;
+    }
+    .key { color: #b5c7ff; }
+    .type { color: var(--muted); font-size: 12px; margin-left: 6px; }
+    .val { color: #e8f1ff; }
+    .path {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      background: var(--code);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      word-break: break-all;
+      white-space: pre-wrap;
+      font-size: 12.5px;
+    }
+    .toolbar { display:flex; gap:8px; align-items:center; flex-wrap: wrap; }
+    .pill {
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #0f1428;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .hint { color: var(--muted); font-size: 12.5px; }
+    .danger { color: var(--danger); }
+    .ok { color: var(--ok); }
+    .copy {
+      display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    }
+    .stack { display: grid; gap: 10px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .footer { margin-top: 6px; font-size: 11.5px; color: var(--muted); }
+    .hr { height: 1px; background: var(--border); margin: 8px 0; border-radius: 2px; }
+    .kbd {
+      background: #0b0f1d;
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 12px;
+    }
+    .wrap { display:flex; gap: 8px; flex-wrap: wrap; }
+    .notice {
+      padding: 8px 10px;
+      background: #0e142a;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .tiny { font-size: 12px; color: var(--muted); }
+    @media (max-width: 980px) {
+      .app { grid-template-columns: 1fr; }
+      .split { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <h2>1) Paste a JSON sample</h2>
+      <textarea id="jsonInput" placeholder='Paste JSON here...'></textarea>
+      <div class="wrap">
+        <input id="actionName" placeholder="Action name, e.g. HTTP" />
+        <select id="refType" title="Reference style">
+          <option value="body">body('Action')</option>
+          <option value="outputs">outputs('Action')?['body']</option>
+          <option value="actions">actions('Action')?['outputs']?['body']</option>
+          <option value="triggerBody">triggerBody()</option>
+        </select>
+        <label class="pill"><input id="nullSafe" type="checkbox" checked/> null-safe (?)</label>
+        <button id="parseBtn">Parse JSON</button>
+      </div>
+      <div class="hint">
+        Tip: if your action name contains spaces, Power Automate uses underscores in expressions (e.g. <span class="kbd">"My Action"</span> → <span class="kbd">MY_ACTION</span>).
+      </div>
+      <div class="hr"></div>
+      <div class="split">
+        <div class="stack">
+          <h2>Structure</h2>
+          <div id="tree" class="tree">Paste JSON then click <b>Parse</b>.</div>
+        </div>
+        <div class="stack">
+          <h2>Selected value → Expression</h2>
+          <div class="stack">
+            <div class="path" id="jsonPath">(no selection yet)</div>
+            <div class="copy">
+              <button id="copyExprBtn" class="secondary">Copy expression</button>
+              <span class="hint" id="copyStatus"></span>
+            </div>
+            <div class="hr"></div>
+            <div class="grid2">
+              <div>
+                <div class="tiny">Evaluated on your pasted JSON (best-effort):</div>
+                <div class="path" id="evalValue">—</div>
+              </div>
+              <div>
+                <div class="tiny">Type:</div>
+                <div class="path" id="evalType">—</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hr"></div>
+          <h2>Wrap with function</h2>
+          <div class="wrap">
+            <select id="fnSelect">
+              <option value="">Choose…</option>
+              <option value="coalesce">coalesce(expr, default)</option>
+              <option value="string">string(expr)</option>
+              <option value="int">int(expr)</option>
+              <option value="float">float(expr)</option>
+              <option value="length">length(expr)</option>
+              <option value="toLower">toLower(expr)</option>
+              <option value="toUpper">toUpper(expr)</option>
+              <option value="substring">substring(expr, start, length)</option>
+              <option value="contains">contains(expr, value)</option>
+              <option value="equals">equals(expr, value)</option>
+              <option value="first">first(exprArray)</option>
+              <option value="last">last(exprArray)</option>
+              <option value="join">join(exprArray, sep)</option>
+              <option value="concat">concat(a, b)</option>
+              <option value="formatDateTime">formatDateTime(timestamp, format)</option>
+            </select>
+            <input id="fnArg1" placeholder="arg 1 (if needed)" />
+            <input id="fnArg2" placeholder="arg 2 (if needed)" />
+            <button id="applyFnBtn">Insert</button>
+          </div>
+
+          <div class="hr"></div>
+          <h2>Filter array helper (action)</h2>
+          <div class="notice">
+            Use when the selected node is an <b>array of objects</b>. This builds the condition for the <i>Filter array</i> action,
+            and the follow-up expression to get a value from the filtered results.
+          </div>
+          <div class="grid2">
+            <input id="filterProp" placeholder="Property to test (e.g. id)" />
+            <input id="filterValue" placeholder="Equals value (e.g. 42)" />
+          </div>
+          <input id="filterPickField" placeholder="Field to pick from first match (e.g. name)"/>
+          <div class="wrap">
+            <button id="buildFilterBtn" class="secondary">Build snippets</button>
+          </div>
+          <div class="stack">
+            <div class="tiny">Condition expression (inside <i>Filter array</i>):</div>
+            <div class="path" id="filterCondExpr">—</div>
+            <div class="tiny">Then to read from the first match:</div>
+            <div class="path" id="filterFollowExpr">—</div>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="footer">
+        ⚠️ Notes: The <span class="kbd">?</span> (null-ignore) operator is added when the toggle is on.
+        In a loop, use <span class="kbd">items('Apply_to_each')</span> for the current item.
+        Some functions are only partially “simulated” here—always verify inside Power Automate’s <i>Expression</i> editor.
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2) Live docs & handy patterns</h2>
+      <div class="stack">
+        <div class="wrap">
+          <a class="pill" href="https://learn.microsoft.com/en-us/azure/logic-apps/expression-functions-reference" target="_blank">Expression functions (official)</a>
+          <a class="pill" href="https://learn.microsoft.com/en-us/azure/logic-apps/workflow-definition-language-schema" target="_blank">WDL schema & operators</a>
+          <a class="pill" href="https://learn.microsoft.com/nl-nl/azure/logic-apps/expression-functions-reference" target="_blank">Nederlandse referentie</a>
+        </div>
+        <div class="hr"></div>
+        <div class="stack">
+          <div class="tiny">Common snippets:</div>
+          <div class="path">
+            <!-- Common snippets -->
+@{coalesce(body('HTTP')?['value']?[0]?['name'], 'Unknown')}
+@{length(body('Get_items')?['value'])}
+@{first(body('Filter_array'))?['id']}
+@{formatDateTime(utcNow(), 'yyyy-MM-dd')}
+          </div>
+          <div class="hint">
+            Shorthands: <b>body('Action')</b>, <b>outputs('Action')</b>, <b>actions('Action')</b>.
+            In a repeating action use <b>item()</b> / <b>items('Apply_to_each')</b>.
+          </div>
+
+          <div class="hr"></div>
+          <div class="tiny">How null-safety is applied:</div>
+          <div class="path">@{coalesce(body('Action')?['outer']?['inner'], 'default')}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  const $ = (sel) => document.querySelector(sel);
+  const jsonInput = $("#jsonInput");
+  const parseBtn = $("#parseBtn");
+  const treeEl = $("#tree");
+  const jsonPathEl = $("#jsonPath");
+  const evalValueEl = $("#evalValue");
+  const evalTypeEl = $("#evalType");
+  const copyBtn = $("#copyExprBtn");
+  const copyStatus = $("#copyStatus");
+  const actionNameEl = $("#actionName");
+  const refTypeEl = $("#refType");
+  const nullSafeEl = $("#nullSafe");
+  const fnSelect = $("#fnSelect"), fnArg1=$("#fnArg1"), fnArg2=$("#fnArg2"), applyFnBtn=$("#applyFnBtn");
+  const filterProp=$("#filterProp"), filterValue=$("#filterValue"), filterPickField=$("#filterPickField");
+  const buildFilterBtn=$("#buildFilterBtn");
+  const filterCondExpr=$("#filterCondExpr"), filterFollowExpr=$("#filterFollowExpr");
+
+  let root = null;
+  let currentPathTokens = []; // array of {type:'prop'|'index', value:any}
+  const MAX_ARRAY_ITEMS = 80;
+
+  function safeJSONStringify(v) {
+    try { return JSON.stringify(v); } catch(e) { return String(v); }
+  }
+
+  function detectType(v) {
+    if (v === null) return 'null';
+    if (Array.isArray(v)) return 'array[' + v.length + ']';
+    return typeof v;
+  }
+
+  function buildTree(node, path=[]) {
+    const ul = document.createElement('ul');
+    if (Array.isArray(node)) {
+      const max = Math.min(node.length, MAX_ARRAY_ITEMS);
+      for (let i=0;i<max;i++){
+        const li = document.createElement('li');
+        const label = document.createElement('span');
+        label.innerHTML = `<span class="key">[${i}]</span> <span class="type">(${detectType(node[i])})</span>`;
+        label.style.cursor = "pointer";
+        label.onclick = () => selectPath([...path, {type:'index', value:i}], node[i]);
+        li.appendChild(label);
+        if (typeof node[i] === 'object' && node[i] !== null) {
+          li.appendChild(buildTree(node[i], [...path, {type:'index', value:i}]));
+        } else {
+          const v = document.createElement('span');
+          v.className = "val";
+          v.textContent = " : " + safeJSONStringify(node[i]);
+          li.appendChild(v);
+        }
+        ul.appendChild(li);
+      }
+      if (node.length > max) {
+        const li = document.createElement('li');
+        li.innerHTML = `<span class="type">… ${node.length - max} more items not shown</span>`;
+        ul.appendChild(li);
+      }
+    } else if (typeof node === 'object' && node !== null) {
+      for (const k of Object.keys(node)) {
+        const li = document.createElement('li');
+        const label = document.createElement('span');
+        label.innerHTML = `<span class="key">${escapeHtml(k)}</span> <span class="type">(${detectType(node[k])})</span>`;
+        label.style.cursor = "pointer";
+        label.onclick = () => selectPath([...path, {type:'prop', value:k}], node[k]);
+        li.appendChild(label);
+        if (typeof node[k] === 'object' && node[k] !== null) {
+          li.appendChild(buildTree(node[k], [...path, {type:'prop', value:k}]));
+        } else {
+          const v = document.createElement('span');
+          v.className = "val";
+          v.textContent = " : " + safeJSONStringify(node[k]);
+          li.appendChild(v);
+        }
+        ul.appendChild(li);
+      }
+    } else {
+      const li = document.createElement('li');
+      li.textContent = safeJSONStringify(node);
+      ul.appendChild(li);
+    }
+    return ul;
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, m => ({
+      '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+    })[m]);
+  }
+
+  function buildBaseRef() {
+    const act = (actionNameEl.value || 'Action').trim();
+    const a = act.replace(/\s+/g, '_'); // guidance for spaces
+    const nullQ = nullSafeEl.checked ? '?' : '';
+    switch (refTypeEl.value) {
+      case 'body': return `body('${a}')${nullQ}`;
+      case 'outputs': return `outputs('${a}')${nullQ}['body']${nullQ}`;
+      case 'actions': return `actions('${a}')${nullQ}['outputs']${nullQ}['body']${nullQ}`;
+      case 'triggerBody': return `triggerBody()${nullQ}`;
+      default: return `body('${a}')${nullQ}`;
+    }
+  }
+
+  function buildExpressionFromTokens(tokens) {
+    let expr = buildBaseRef();
+    const nullQ = nullSafeEl.checked ? '?' : '';
+    for (const t of tokens) {
+      if (t.type === 'prop') {
+        const key = String(t.value);
+        // Warn if key contains single quote; WDL uses single-quoted literals in brackets.
+        const unsafe = key.includes("'");
+        const keyLiteral = unsafe ? key.replace(/'/g, "''") : key;
+        expr += `['${keyLiteral}']${nullQ}`;
+      } else {
+        expr += `[${t.value}]${nullQ}`;
+      }
+    }
+    // Trim trailing ? added after last step if null-safe is on
+    if (nullSafeEl.checked && expr.endsWith('?')) expr = expr.slice(0, -1);
+    return expr;
+  }
+
+  function evalOnSample(tokens) {
+    if (!root) return {value: undefined, type: '—'};
+    let cur = root;
+    for (const t of tokens) {
+      if (t.type === 'prop') {
+        if (cur && typeof cur === 'object' && t.value in cur) {
+          cur = cur[t.value];
+        } else {
+          return {value: undefined, type: 'undefined'};
+        }
+      } else {
+        if (Array.isArray(cur) && cur.length > t.value) {
+          cur = cur[t.value];
+        } else {
+          return {value: undefined, type: 'undefined'};
+        }
+      }
+    }
+    return {value: cur, type: detectType(cur)};
+  }
+
+  function selectPath(tokens, node) {
+    currentPathTokens = tokens;
+    const expr = buildExpressionFromTokens(tokens);
+    jsonPathEl.textContent = expr;
+    const ev = evalOnSample(tokens);
+    evalValueEl.textContent = safeJSONStringify(ev.value);
+    evalTypeEl.textContent = ev.type;
+  }
+
+  parseBtn.addEventListener('click', () => {
+    try {
+      const parsed = JSON.parse(jsonInput.value);
+      root = parsed;
+      treeEl.innerHTML = "";
+      treeEl.appendChild(buildTree(parsed));
+      currentPathTokens = [];
+      jsonPathEl.textContent = "(click something in the tree)";
+      evalValueEl.textContent = "—";
+      evalTypeEl.textContent = "—";
+      copyStatus.textContent = "";
+    } catch (e) {
+      treeEl.innerHTML = `<span class="danger">Invalid JSON: ${escapeHtml(e.message)}</span>`;
+    }
+  });
+
+  copyBtn.addEventListener('click', async () => {
+    const text = jsonPathEl.textContent || "";
+    try {
+      await navigator.clipboard.writeText(text);
+      copyStatus.textContent = "Copied ✔";
+      setTimeout(()=> copyStatus.textContent = "", 1500);
+    } catch(e) {
+      copyStatus.textContent = "Press Ctrl/Cmd+C";
+      const r = document.createRange(); 
+      r.selectNodeContents(jsonPathEl);
+      const sel = window.getSelection();
+      sel.removeAllRanges(); sel.addRange(r);
+    }
+  });
+
+  // Wrap with function builder
+  applyFnBtn.addEventListener('click', () => {
+    const base = (jsonPathEl.textContent || "").trim();
+    if (!base || base === "(no selection yet)" || base.startsWith("(click")) return;
+    const fn = fnSelect.value;
+    if (!fn) return;
+
+    const a1 = fnArg1.value.trim();
+    const a2 = fnArg2.value.trim();
+    const lit = (v) => v === "" ? "" : `'${v.replace(/'/g, "''")}'`; // naive literal quoting
+    let wrapped = base;
+
+    switch (fn) {
+      case 'coalesce':
+        wrapped = `coalesce(${base}, ${lit(a1) || `'` + `default` + `'`})`;
+        break;
+      case 'string':
+      case 'int':
+      case 'float':
+      case 'length':
+      case 'toLower':
+      case 'toUpper':
+      case 'first':
+      case 'last':
+        wrapped = `${fn}(${base})`; break;
+      case 'substring':
+        wrapped = `substring(${base}, ${a1||0}, ${a2||1})`; break;
+      case 'contains':
+        wrapped = `contains(${base}, ${lit(a1)})`; break;
+      case 'equals':
+        wrapped = `equals(${base}, ${lit(a1)})`; break;
+      case 'join':
+        wrapped = `join(${base}, ${lit(a1||',')})`; break;
+      case 'concat':
+        wrapped = `concat(${base}, ${lit(a1)})`; break;
+      case 'formatDateTime':
+        wrapped = `formatDateTime(${base}, ${lit(a1||"yyyy-MM-dd")})`; break;
+      default:
+        break;
+    }
+    jsonPathEl.textContent = wrapped;
+  });
+
+  // Filter array helper
+  buildFilterBtn.addEventListener('click', () => {
+    if (!currentPathTokens.length) {
+      filterCondExpr.textContent = "Select an array node first.";
+      filterFollowExpr.textContent = "—";
+      return;
+    }
+    // Evaluate whether selected node resolves to array
+    const ev = evalOnSample(currentPathTokens);
+    if (!Array.isArray(ev.value)) {
+      filterCondExpr.textContent = "Selected node is not an array.";
+      filterFollowExpr.textContent = "—";
+      return;
+    }
+    const arrExpr = buildExpressionFromTokens(currentPathTokens); // array expression
+    const prop = (filterProp.value || 'id').trim();
+    const val = (filterValue.value || 'VALUE').trim();
+    const pick = (filterPickField.value || 'name').trim();
+    // Condition inside Filter array action:
+    const cond = `@equals(item()?['${prop.replace(/'/g,"''")}'], '${val.replace(/'/g,"''")}')`;
+    filterCondExpr.textContent = cond;
+    // Follow-up expression (in a later step) to read first match:
+    const act = (actionNameEl.value || 'Filter_array').trim().replace(/\s+/g,'_');
+    const follow = `first(body('${act}'))?['${pick.replace(/'/g,"''")}']`;
+    filterFollowExpr.textContent = follow + "   // assumes at least one match";
+  });
+
+  // Initialize with a tiny sample
+  jsonInput.value = JSON.stringify({
+    value: [
+      { id: 1, name: "Alpha", tags: ["a","b"] },
+      { id: 2, name: "Beta",  tags: [] }
+    ],
+    meta: { count: 2, when: "2025-08-01T12:00:00Z" }
+  }, null, 2);
+})();
+</script>
+</body>
+</html>
